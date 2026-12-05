@@ -244,14 +244,6 @@ export function getSecurityHeaders(): Record<string, string> {
   };
 }
 
-function normalizeAllowedHost(value: string): string {
-  try {
-    return new URL(value).hostname.toLowerCase();
-  } catch {
-    return value.replace(/^https?:\/\//, "").split("/")[0].toLowerCase();
-  }
-}
-
 export function getCorsConfig() {
   return {
     origin: (origin: string): string | null => {
@@ -269,9 +261,9 @@ export function getCorsConfig() {
         return origin;
       }
 
-      const allowedDomain = env.vaultDomain ? normalizeAllowedHost(env.vaultDomain) : "thevaultdfw.win";
+      const allowedHosts = ["thevaultdfw.win", "www.thevaultdfw.win"];
 
-      if (hostname === allowedDomain || hostname.endsWith(`.${allowedDomain}`)) {
+      if (allowedHosts.includes(hostname)) {
         return origin;
       }
 
