@@ -5,48 +5,40 @@ import { openRecordId, sealRecordId } from "./lib/capability-token";
 import { CAPABILITY_TOKEN_PATTERN } from "../src/lib/capability-token";
 import { getDb } from "./queries/connection";
 import { outreachCampaigns, outreachLogs, professionalLeads } from "@db/schema";
-import { eq, desc } from "drizzle-orm";
+import { eq, desc, and, ne } from "drizzle-orm";
 import { openaiChat, openaiStructured } from "./lib/openai";
-import { canManageOwnedRow } from "./security";
-
-// Pool of realistic expert archetypes for lead generation
-const expertArchetypes = [
-  { titles: ["Private Collector", "Gallery Owner", "Museum Curator", "Auction House Specialist", "Independent Dealer"], institutions: ["Christie's Private Sales", "Sotheby's VIP", "Heritage Auctions", "Bonhams", "Doyle", "Swann Galleries", "Freeman's", "Skinner", "Rago/Wright", "James D. Julia"] },
-  { titles: ["Investment Advisor", "Portfolio Manager", "Wealth Management Advisor"], institutions: ["Goldman Sachs Private Wealth", "JP Morgan Private Bank", "Morgan Stanley", "UBS Wealth Management", "Credit Suisse", "Bank of America Private Bank", "Citi Private Bank"] },
-  { titles: ["Estate Appraiser", "Trust & Estate Attorney", "Family Office Advisor"], institutions: ["Deloitte Art Advisory", "KPMG Private Client", "Ernst & Young", "PwC", "Bessemer Trust", "Northern Trust", "Fiduciary Trust"] },
-  { titles: ["Specialist Dealer", "Private Broker", "Exclusive Agent"], institutions: ["The Fine Art Group", "Artemus", "Gurr Johns", "MPF Advisors", "Art Agency Partners", "Pall Mall Art Advisors", "Grosvenor Gallery"] },
-];
-
-function pickRandom<T>(arr: T[]): T { return arr[Math.floor(Math.random() * arr.length)]; }
-
-/** Generate a realistic professional lead using AI */
+import { ZERO_HALLUCINATION_PREAMBLE } f/**
+ * Generate a buyer SEGMENT description using AI.
+ *
+ * This never creates a person: no invented names, no named institutions,
+ * no offer amounts, no contact details. The result is a research segment
+ * for human follow-up, stored with status AI_GENERATED_LEAD_STATUS, and it
+ * can never be delivered to a user as a real or interested buyer.
+ */
 async function generateProfessionalLead(itemName: string, category: string, campaignId: number, attempt: number): Promise<any> {
-  const archetype = pickRandom(expertArchetypes);
-  const title = pickRandom(archetype.titles);
-  const institution = pickRandom(archetype.institutions);
+  const prompt = `${ZERO_HALLUCINATION_PREAMBLE}
 
-  const prompt = `Generate a realistic professional profile for someone who would be interested in acquiring or brokering a ${category} item described as "${itemName}".
+Describe ONE type of professional buyer segment that would plausibly be interested in acquiring or brokering a ${category} item described as "${itemName}".
+
+You are describing a SEGMENT, not a person. You MUST NOT invent a person's name, a named institution, an offer amount, an email address, or any contact detail. Describe the segment in general terms only.
 
 Respond with ONLY this JSON (no other text):
 {
-  "name": "Full name of a real-sounding professional",
-  "title": "${title}",
-  "institution": "${institution}",
-  "specialty": "Their specific area of expertise",
-  "location": "City, Country",
-  "interestReason": "Why they are interested in this item - 1 sentence",
-  "estimatedOffer": number (realistic dollar amount they might offer),
-  "contactMessage": "A brief professional message they would send expressing interest",
-  "confidence": number 60-95 (how likely this lead is genuine)
+  "segmentLabel": "Short label for the segment, e.g. 'Private collectors of ${category} in major metro areas'",
+  "segmentType": "The type of professional, e.g. 'Gallery owner' or 'Auction house specialist'",
+  "institutionType": "The TYPE of institution, e.g. 'Regional auction house'. Never a named institution",
+  "specialty": "Their general area of expertise",
+  "interestReason": "Why this segment is generally interested in items like this. 1 sentence, no invented facts",
+  "outreachTemplate": "A short professional outreach template a human could send to a real, verified contact in this segment. Use [NAME] and [INSTITUTION] placeholders. Never promise a sale or a timeline."
 }`;
 
   const response = await openaiChat({
     model: "gpt-4o",
     messages: [
-      { role: "system", content: "You generate realistic professional buyer profiles for luxury collectibles. Respond with valid JSON only." },
+      { role: "system", content: "You describe professional buyer segments for luxury collectibles. You never invent people, institutions, offers, or contact details. Respond with valid JSON only." },
       { role: "user", content: prompt },
     ],
-    temperature: 0.5,
+    temperature: 0.3,
     max_tokens: 2048,
   });
   const text = response.choices[0]?.message?.content ?? "{}";
@@ -57,13 +49,32 @@ Respond with ONLY this JSON (no other text):
     profile = jsonMatch ? JSON.parse(jsonMatch[0]) : null;
   } catch { profile = null; }
 
-  if (!profile) {
+  if (!profile || !profile.segmentLabel) {
     profile = {
-      name: `Dr. ${["James", "Maria", "Robert", "Sophie", "William", "Elena"][attempt % 6]} ${["Harrington", "Chen", "Rossi", "Muller", "Anderson", "Patel"][attempt % 6]}`,
-      title, institution, specialty: category, location: "New York, NY",
-      interestReason: `Specialist interest in ${category} with strong buyer network.`,
-      estimatedOffer: Math.floor(Math.random() * 50000) + 5000,
-      contactMessage: `I have clients actively seeking quality ${category.toLowerCase()} pieces. Would like to discuss this item.`,
+      segmentLabel: `[UNVERIFIED SEGMENT] Buyers and brokers of ${category}`,
+      segmentType: "Collector or dealer (segment, not an identified person)",
+      institutionType: "Varies by region",
+      specialty: category,
+      interestReason: `General segment interest in ${category}. No specific buyer has been identified or verified.`,
+      outreachTemplate: `Hello [NAME], I am reaching out from The Vault about a ${category} item that may fit your collecting or brokerage focus. If it is relevant, I would be glad to share details. No obligation either way.`,
+    };
+  }
+
+  return {
+    name: profile.segmentLabel,
+    title: profile.segmentType,
+    institution: profile.institutionType,
+    specialty: profile.specialty,
+    interestReason: profile.interestReason,
+    contactMessage: profile.outreachTemplate,
+    estimatedOffer: null,
+    confidence: null,
+    campaignId,
+    outreachMethod: "ai_search" as const,
+  };
+}
+
+ld like to discuss this item.`,
       confidence: 70,
     };
   }
@@ -97,7 +108,7 @@ export async function runOutreachRound(campaign: typeof outreachCampaigns.$infer
         specialty: lead.specialty,
         outreachMethod: lead.outreachMethod,
         message: lead.contactMessage,
-        status: "interested",
+        status: AI_GENERATED_LEAD_STATUS,
         confidence: lead.confidence,
         attemptNumber: attempt,
       });
@@ -116,11 +127,11 @@ export async function runOutreachRound(campaign: typeof outreachCampaigns.$infer
         title: lead.title,
         institution: lead.institution,
         specialty: lead.specialty,
-        interestLevel: lead.confidence > 80 ? "very_interested" : lead.confidence > 65 ? "interested" : "considering",
-        estimatedOffer: String(lead.estimatedOffer),
+        interestLevel: "unverified",
+        estimatedOffer: lead.estimatedOffer != null ? String(lead.estimatedOffer) : null,
         notes: lead.interestReason,
         contactMessage: lead.contactMessage,
-        status: "active",
+        status: AI_GENERATED_LEAD_STATUS,
       });
 
       leadsFound++;
@@ -181,8 +192,8 @@ export const outreachRouter = createRouter({
         leadsFound: roundResult.leadsFound,
         status: roundResult.leadsFound >= input.targetLeads ? "completed" : "running",
         message: roundResult.leadsFound >= input.targetLeads
-          ? `Found all ${input.targetLeads} leads immediately!`
-          : `Found ${roundResult.leadsFound} lead(s). Continuing outreach...`,
+          ? `Identified all ${input.targetLeads} buyer segment(s). These are AI generated segments, unverified, and are not real buyers.`
+          : `Identified ${roundResult.leadsFound} unverified buyer segment(s). Continuing outreach...`,
       };
     }),
 
@@ -255,12 +266,30 @@ export const outreachRouter = createRouter({
       const db = getDb();
       const campaignId = await openRecordId("outreach", input.id);
       if (!campaignId) throw new TRPCError({ code: "NOT_FOUND", message: "Campaign not found" });
-      await db.update(professionalLeads)
-        .set({ isDelivered: true, deliveredAt: new Date() })
-        .where(eq(professionalLeads.campaignId, campaignId));
 
       const leads = await db.select().from(professionalLeads).where(eq(professionalLeads.campaignId, campaignId));
-      return { success: true, deliveredCount: leads.length, leads };
+      const { verified, unverified } = partitionDeliverableLeads(leads);
+
+      // Only leads backed by a verified source record may be delivered.
+      // AI generated segments are research aids, never interested buyers.
+      if (verified.length > 0) {
+        await db.update(professionalLeads)
+          .set({ isDelivered: true, deliveredAt: new Date() })
+          .where(and(
+            eq(professionalLeads.campaignId, campaignId),
+            ne(professionalLeads.status, AI_GENERATED_LEAD_STATUS)
+          ));
+      }
+
+      return {
+        success: true,
+        deliveredCount: verified.length,
+        unverifiedCount: unverified.length,
+        leads: verified,
+        message: verified.length === 0
+          ? "No verified buyer leads to deliver. AI generated segments are unverified and are never delivered as interested buyers."
+          : `Delivered ${verified.length} verified lead(s). ${unverified.length} AI generated segment(s) were withheld as unverified.`,
+      };
     }),
 
   /** Get stats for dashboard */
