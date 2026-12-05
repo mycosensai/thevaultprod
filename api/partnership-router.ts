@@ -147,7 +147,7 @@ Write the complete email body only. No subject line.`;
       const prompt = `Research ${input.industry} companies that would make good partnership candidates for a luxury collectible exchange marketplace (watches, jewelry, art, cars, memorabilia).
 
 Return ONLY a JSON array of objects with these fields:
-- companyName: real or realistic company name
+- companyName: a descriptive placeholder for a TYPE of company (e.g. '[Luxury watch dealer, Dallas area]'). These are unverified AI suggestions, not confirmed real companies
 - website: realistic domain (use example.com placeholder if unsure)
 - industry: the industry
 - contactTitle: realistic title of partnerships/contact person
@@ -155,7 +155,7 @@ Return ONLY a JSON array of objects with these fields:
 
 Generate ${input.count} candidates.${input.targetRegion ? ` Focus on ${input.targetRegion} region.` : ""}
 
-IMPORTANT: Use respectful, realistic placeholder information. Never use real personal email addresses. Use "partnerships@example.com" style placeholders.`;
+IMPORTANT: Every candidate is an UNVERIFIED AI suggestion. Use placeholder information only. Never use real personal email addresses. Use "partnerships@example.com" style placeholders.`;
 
       const response = await openaiChat({
         model: "gpt-4o",
@@ -179,11 +179,13 @@ IMPORTANT: Use respectful, realistic placeholder information. Never use real per
       const created: Array<{ id: number; outreachId: string; companyName: string }> = [];
       for (const t of targets.slice(0, input.count)) {
         const outreachId = `prtn-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
-        const msg = `Dear ${t.companyName} Team,
+        const msg = `[INTERNAL NOTE — AI SUGGESTION, UNVERIFIED TARGET: confirm this company exists and is a good fit before contacting. This draft was generated for a target segment, not a verified company.]
+
+Dear ${t.companyName} Team,
 
 I hope this message finds you well. I am reaching out from The Vault (thevaultdfw.win), a curated marketplace for luxury collectibles.
 
-We have been following ${t.companyName}'s work in the ${t.industry} space with great interest. ${t.reason}
+We are building partnerships with businesses in the ${t.industry} space, and your segment is one we would like to connect with. ${t.reason}
 
 We are exploring partnerships with respected companies like yours to create mutual value. Our partnership structure includes:
 
