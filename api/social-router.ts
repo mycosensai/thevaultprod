@@ -25,7 +25,7 @@ import { env } from "./lib/env";
 import { sanitizeForPrompt, logAudit, getClientIP, canManageOwnedRow } from "./security";
 
 // ─── Reddit Public JSON API (no auth required) ───
-async function searchReddit(query: string): Promise<any[]> {
+async function searchReddit(query: string, fetchErrors?: string[]): Promise<any[]> {
   try {
     const encoded = encodeURIComponent(query);
     const url = `https://www.reddit.com/search.json?q=${encoded}&sort=new&limit=25&t=year`;
@@ -37,6 +37,7 @@ async function searchReddit(query: string): Promise<any[]> {
     });
     if (!resp.ok) {
       console.error(`[Reddit] HTTP ${resp.status}`);
+      fetchErrors?.push(`Reddit search failed (HTTP ${resp.status})`);
       return [];
     }
     const data = await resp.json();
@@ -66,14 +67,16 @@ async function searchReddit(query: string): Promise<any[]> {
       .filter((p: any) => p.authorUsername && p.authorUsername !== "[deleted]" && p.authorUsername !== "AutoModerator");
   } catch (err) {
     console.error("[Reddit] Search error:", err);
+    fetchErrors?.push("Reddit search failed (network error)");
     return [];
   }
 }
 
 // ─── X (Twitter) API v2 search (requires bearer token) ───
-async function searchX(query: string, bearerToken?: string): Promise<any[]> {
+async function searchX(query: string, bearerToken?: string, fetchErrors?: string[]): Promise<any[]> {
   if (!bearerToken) {
     console.log("[X] No bearer token configured. Skipping X search.");
+    fetchErrors?.push("X search skipped: X_BEARER_TOKEN is not configured");
     return [];
   }
   try {
@@ -84,6 +87,7 @@ async function searchX(query: string, bearerToken?: string): Promise<any[]> {
     });
     if (!resp.ok) {
       console.error(`[X] HTTP ${resp.status}`);
+      fetchErrors?.push(`X search failed (HTTP ${resp.status})`);
       return [];
     }
     const data = await resp.json();
@@ -113,6 +117,7 @@ async function searchX(query: string, bearerToken?: string): Promise<any[]> {
     });
   } catch (err) {
     console.error("[X] Search error:", err);
+    fetchErrors?.push("X search failed (network error)");
     return [];
   }
 }
@@ -335,12 +340,17 @@ export const socialRouter = createRouter({
       const searchId = Number(insertResult.meta.last_row_id);
 
       // ─── PERFORM REAL SEARCHES ───
-      const redditLeads = await searchReddit(listing.title);
-      const xLeads = await searchX(listing.title, env.xClientSecret || undefined);
+      const fetchErrors: string[] = [];
+      const redditLeads = await searchReddit(listing.title, fetchErrors);
+      const xLeads = await searchX(listing.title, env.xBearerToken || undefined, fetchErrors);
       const allRaw = [...redditLeads, ...xLeads];
 
       // ─── AI REFINEMENT (only scores real data, never invents) ───
       const refined = await aiRefineLeads(listing.title, allRaw);
+      // A failed fetch must never read as "no buyers exist".
+      const resultSummary = fetchErrors.length > 0 && refined.leads.length === 0
+        ? `Search incomplete: ${fetchErrors.join("; ")}. Zero results here does not mean no buyers exist.`
+        : refined.summary;
 
       // ─── STORE RESULTS ───
       let leadsWithContact = 0;
@@ -376,7 +386,7 @@ export const socialRouter = createRouter({
           status: "completed",
           totalMentionsFound: refined.leads.length,
           leadsWithContact,
-          aiSummary: refined.summary,
+          aiSummary: resultSummary,
           completedAt: new Date(),
         })
         .where(eq(socialMediaSearches.id, searchId));
@@ -413,7 +423,8 @@ export const socialRouter = createRouter({
         redditCount: redditLeads.length,
         xCount: xLeads.length,
         leadsWithContact,
-        summary: refined.summary,
+        summary: resultSummary,
+        fetchErrors,
         emailSent: !!user.email && refined.leads.length > 0,
         isRealData: true,
         disclaimer: "These leads come from scraping REAL public social media posts. We do not generate fake profiles.",
