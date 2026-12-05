@@ -75,13 +75,6 @@ Respond with ONLY this JSON (no other text):
   };
 }
 
-ld like to discuss this item.`,
-      confidence: 70,
-    };
-  }
-
-  return { ...profile, campaignId, title, institution, outreachMethod: "ai_search" as const };
-}
 
 /** Run a single outreach round - exported for use by expert router */
 export async function runOutreachRound(campaign: typeof outreachCampaigns.$inferSelect, db: any): Promise<{ leadsFound: number; logsCreated: number }> {
