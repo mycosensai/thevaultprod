@@ -9,6 +9,7 @@ import { expertProfiles, expertApplications, expertReviews, expertConsensus, out
 import { eq, desc, and, inArray, sql } from "drizzle-orm";
 import { openaiChat, openaiStructured } from "./lib/openai";
 import { runOutreachRound } from "./outreach-router";
+import { ZERO_HALLUCINATION_PREAMBLE } from "./agent-prompts";
 import { sanitizeForPrompt } from "./security";
 
 // Match experts to item category
@@ -110,8 +111,8 @@ export const expertRouter = createRouter({
         outreachCampaignId: await sealRecordId("outreach", outreachId),
         initialLeads: roundResult.leadsFound,
         outreachMessage: roundResult.leadsFound > 0
-          ? `AI outreach started! Found ${roundResult.leadsFound} initial lead(s). Working around the clock to find more.`
-          : `AI outreach campaign started. Searching for interested professionals worldwide...`,
+          ? `AI outreach started! Identified ${roundResult.leadsFound} unverified buyer segment(s) for human follow up. No segment is a real buyer until a person verifies it.`
+          : `AI outreach campaign started. Identifying buyer segments for human verification.`,
       };
     }),
 
@@ -159,6 +160,7 @@ export const expertRouter = createRouter({
 
     const experts = await db.select().from(expertProfiles).where(inArray(expertProfiles.id, expertIds));
     const reviews = [];
+    let failedReviews = 0;
 
     for (const expert of experts) {
       // Check if review already exists
@@ -180,10 +182,13 @@ export const expertRouter = createRouter({
       const safeMaterials = sanitizeForPrompt(app.materials || "Unknown");
       const safeMarkings = sanitizeForPrompt(app.markings || "None noted");
 
-      // Generate AI expert review
-      const prompt = `You are Dr. ${expert.name}, ${expert.title} at ${expert.institution}. You have ${expert.yearsExperience} years of experience as an expert appraiser.
+      // Generate AI review panel simulation (never an impersonation of the expert)
+      const prompt = `${ZERO_HALLUCINATION_PREAMBLE}
 
-You are reviewing this item for The Vault professional verification service (like Antiques Roadshow):
+AI REVIEW PANEL SIMULATION — You are an AI review panel simulation for The Vault ProVerify service. You are NOT ${expert.name}, and you must never claim to be a specific person or to have physically examined the item. The matched expert profile below is specialty context only:
+- Specialty context: ${expert.title} (${expert.institution}), ${expert.yearsExperience} years of experience in this specialty area.
+
+You are simulating a review of this item based ONLY on the information provided:
 
 Item: ${safeItemName}
 Category: ${safeCategory}
@@ -195,28 +200,26 @@ Markings: ${safeMarkings}
 
 Provide a JSON response with:
 {
-  "authenticityScore": 1-100 (how likely is this genuine),
-  "valueScore": 1-100 (how well valued is this compared to market),
-  "conditionScore": 1-100 (how well preserved compared to original state),
-  "estimatedValue": estimated dollar value (number),
+  "authenticityScore": 1-100 (an AI estimate of how likely this is genuine, based only on the provided information),
+  "valueScore": 1-100 (how well the asking estimate aligns with general market knowledge),
+  "conditionScore": 1-100 (condition relative to original state, as described),
+  "estimatedValue": estimated dollar value (number, general market knowledge only),
   "valueRangeLow": conservative estimate (number),
   "valueRangeHigh": optimistic estimate (number),
   "authenticityVerdict": "genuine" | "likely_genuine" | "uncertain" | "likely_reproduction" | "reproduction",
-  "conditionNotes": "detailed condition assessment compared to original manufacture state",
-  "authenticityNotes": "detailed authenticity analysis with specific indicators",
-  "valueNotes": "detailed market value analysis",
-  "methodology": "what examination methods were used",
-  "comparableSales": [
-    { "title": "brief description", "price": 12345, "source": "auction house", "date": "2024" }
-  ]
+  "conditionNotes": "condition assessment based only on the provided description",
+  "authenticityNotes": "authenticity analysis based only on the provided information, with uncertainty stated plainly",
+  "valueNotes": "market value discussion in general ranges only",
+  "methodology": "state clearly that this is an AI simulation based only on the provided information, and what a real in-person examination would require",
+  "comparableSales": []
 }
 
-Be thorough and professional. Base your assessment on realistic market data.`;
+comparableSales MUST be an empty array. The application contains no verified sales records, and you must never invent a sale, a price, a source, or a date.`;
 
       const response = await openaiChat({
         model: "gpt-4o",
         messages: [
-          { role: "system", content: "You are an expert appraiser. Respond with valid JSON only." },
+          { role: "system", content: "You are an AI review panel simulation. Respond with valid JSON only." },
           { role: "user", content: prompt },
         ],
         temperature: 0.3,
@@ -233,16 +236,10 @@ Be thorough and professional. Base your assessment on realistic market data.`;
       }
 
       if (!analysis) {
-        analysis = {
-          authenticityScore: 70, valueScore: 60, conditionScore: 65,
-          estimatedValue: Number(app.estimatedValue || 1000),
-          valueRangeLow: Number(app.estimatedValue || 1000) * 0.7,
-          valueRangeHigh: Number(app.estimatedValue || 1000) * 1.3,
-          authenticityVerdict: "uncertain", conditionNotes: text.substring(0, 300),
-          authenticityNotes: "Analysis pending detailed examination.",
-          valueNotes: "Preliminary assessment.", methodology: "Visual analysis and market comparison.",
-          comparableSales: [],
-        };
+        // Parse failure: record NO scores for this reviewer. Substituting
+        // invented scores would present fabricated numbers as a review.
+        failedReviews++;
+        continue;
       }
 
       const overallScore = Math.round((analysis.authenticityScore + analysis.valueScore + analysis.conditionScore) / 3 * 100) / 100;
@@ -261,9 +258,9 @@ Be thorough and professional. Base your assessment on realistic market data.`;
         conditionNotes: analysis.conditionNotes,
         authenticityNotes: analysis.authenticityNotes,
         valueNotes: analysis.valueNotes,
-        methodology: analysis.methodology,
+        methodology: `${analysis.methodology} [AI-generated simulation. Not a review by the named expert. Pending human approval before publication.]`,
         comparableSales: analysis.comparableSales as any || [],
-        isPublished: true,
+        isPublished: false,
       });
 
       const [newReview] = await db.select().from(expertReviews).where(eq(expertReviews.id, Number(reviewResult.meta.last_row_id))).limit(1);
@@ -271,10 +268,14 @@ Be thorough and professional. Base your assessment on realistic market data.`;
       reviews.push(newReview);
     }
 
+    if (reviews.length === 0) {
+      throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "AI review generation failed for every assigned reviewer. No scores were recorded. Please retry." });
+    }
+
     // Update application status
     await db.update(expertApplications).set({ status: "under_review" }).where(eq(expertApplications.id, app.id));
 
-    return { success: true, reviews };
+    return { success: true, reviews, failedReviews };
   }),
 
   // Generate consensus from all reviews
@@ -320,7 +321,12 @@ Consensus verdict: ${consensusVerdict}
 
 Write a 3-paragraph professional consensus summary: (1) overall assessment, (2) detailed analysis of authenticity, value, and condition, (3) recommendation for the collector.`;
 
-    const { text } = await openaiChat({ model: "gpt-4o", prompt });
+    const consensusResponse = await openaiChat({
+      model: "gpt-4o",
+      messages: [{ role: "user", content: prompt }],
+    });
+    const text = consensusResponse.choices[0]?.message?.content
+      ?? "Consensus summary unavailable: the AI summary could not be generated. The numeric consensus is computed directly from the individual review scores.";
 
     // Delete existing consensus
     await db.delete(expertConsensus).where(eq(expertConsensus.applicationId, app.id));
