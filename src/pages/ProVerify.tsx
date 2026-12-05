@@ -158,7 +158,7 @@ export default function ProVerify() {
               {/* Submit */}
               <div className="mb-4 p-3 border border-[#C9A84C]/15 bg-[#C9A84C]/5">
                 <p className="text-[10px] text-[#C8BC98] leading-relaxed">
-                  <strong className="text-[#C9A84C]">What we do:</strong> We verify your item with experts and find interested buyers worldwide. We never take possession of your item. You handle all shipping directly with the buyer.
+                  <strong className="text-[#C9A84C]">What we do:</strong> We run an AI assisted review of your item and identify buyer segments that may be interested in it. We never take possession of your item. You handle all shipping directly with the buyer.
                 </p>
               </div>
               <div className="mb-4 p-3 border border-emerald-500/20 bg-emerald-500/5">
@@ -305,7 +305,7 @@ export default function ProVerify() {
                     <span className="text-xs text-emerald-400 font-cinzel">{result.initialLeads} lead{result.initialLeads !== 1 ? 's' : ''} found so far</span>
                   </div>
                 )}
-                <p className="text-[10px] text-[#8A6E2F] mb-3">Our AI works around the clock cold outreach to verified professionals worldwide until we find at least 5 interested buyers for your item.</p>
+                <p className="text-[10px] text-[#8A6E2F] mb-3">Our AI identifies buyer segments that may be interested in your item and drafts outreach for them. AI generated segments are unverified research aids, not real buyers. A lead is only presented to you as a real buyer after a person verifies it against a real source.</p>
                 <Link to={`/leads/${result.outreachCampaignId}`}
                   className="inline-flex items-center gap-2 text-[10px] tracking-[3px] uppercase text-emerald-400 font-cinzel font-semibold hover:text-emerald-300 transition-colors">
                   <Target className="w-3.5 h-3.5" /> View Live Leads <ChevronRight className="w-3 h-3" />
