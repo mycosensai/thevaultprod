@@ -145,7 +145,7 @@ export async function runOutreachRound(campaign: typeof outreachCampaigns.$infer
 
 export const outreachRouter = createRouter({
   /** Start a new outreach campaign */
-  startCampaign: publicQuery
+  startCampaign: authedQuery
     .input(z.object({
       listingId: z.number().optional(),
       applicationId: z.number().optional(),
