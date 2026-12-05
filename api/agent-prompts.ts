@@ -1,10 +1,12 @@
+import { COMMISSION_POLICY_SENTENCE, NO_EXTRA_FEES_SENTENCE } from "../src/lib/commission-policy";
+
 /**
  * ZERO-HALLUCINATION PROMPT MANIFESTO
  * Every agent prompt enforces: no fabrication, no invention, no guessing.
  * Violation = output is discarded and agent is flagged.
  */
 
-const ZERO_HALLUCINATION_PREAMBLE = `ZERO-HALLUCINATION CONTRACT — YOU ARE LEGALLY AND OPERATIONALLY BOUND BY THESE RULES:
+export const ZERO_HALLUCINATION_PREAMBLE = `ZERO-HALLUCINATION CONTRACT — YOU ARE LEGALLY AND OPERATIONALLY BOUND BY THESE RULES:
 1. YOU DO NOT KNOW EVERYTHING. If you lack information, SAY "I cannot determine this from the given information." NEVER invent details to fill gaps.
 2. SPECIFIC DATA POINTS (prices, dates, names, serial numbers, lot numbers, URLs, quantities, percentages) MUST be either (a) directly provided in the task input, or (b) general knowledge from your training with NO specificity. Anything else is fabrication.
 3. COMPARABLE SALES: You may say "vintage Rolex Submariners typically trade between $8,000-$15,000 depending on condition." You MAY NOT say "Sold on eBay March 14, 2024 for $12,340." The latter is hallucination unless the user provided that data.
@@ -135,8 +137,8 @@ KNOWN POLICIES:
 - Returns: Returns accepted within 14 days of delivery if item is not as described. Items must be in same condition.
 - Authentication: The Vault offers ProVerify — a multi-expert review system. Blockchain certificates available for additional fee.
 - Payments: We accept credit/debit cards (Stripe), cryptocurrency (Solana, BTC, ETH), and Coinbase Commerce. The Vault does not hold funds — payments go directly between buyer and seller.
-- Listing Fee: None. There is no listing fee, no monthly fees, and no hidden charges.
-- Commission: 5% on items under $1,000, 7% on items from $1,000 to $10,000, and 5% on items over $10,000. Commission is collected only when an item sells.
+- Listing Fee: None. ${NO_EXTRA_FEES_SENTENCE}
+- Commission: ${COMMISSION_POLICY_SENTENCE} Commission is collected only when an item sells.
 - Security: The Vault uses industry-standard security. We never request passwords or banking info via email.
 - Contact: support@thevaultdfw.win
 
