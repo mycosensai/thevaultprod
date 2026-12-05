@@ -2,7 +2,7 @@
 # Copy to .dev.vars locally and populate with real values
 # Never commit real secrets
 
-OPENROUTER_API_KEY=
+# RESERVED (no code reads this yet): OPENROUTER_API_KEY=
 OPENAI_API_KEY=
 GOOGLE_CLIENT_ID=
 GOOGLE_CLIENT_SECRET=

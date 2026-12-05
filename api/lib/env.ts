@@ -17,6 +17,7 @@ interface CloudflareEnv {
   GOOGLE_CLIENT_SECRET?: string;
   X_CLIENT_ID?: string;
   X_CLIENT_SECRET?: string;
+  X_BEARER_TOKEN?: string;
   GITHUB_CLIENT_ID?: string;
   GITHUB_CLIENT_SECRET?: string;
   NODE_ENV?: string;
@@ -94,6 +95,7 @@ export const env = {
   get googleClientSecret(): string { return cfEnv.GOOGLE_CLIENT_SECRET || ""; },
   get xClientId(): string { return cfEnv.X_CLIENT_ID || ""; },
   get xClientSecret(): string { return cfEnv.X_CLIENT_SECRET || ""; },
+  get xBearerToken(): string { return cfEnv.X_BEARER_TOKEN || ""; },
   get githubClientId(): string { return cfEnv.GITHUB_CLIENT_ID || ""; },
   get githubClientSecret(): string { return cfEnv.GITHUB_CLIENT_SECRET || ""; },
   get vaultDomain(): string { return cfEnv.VAULT_DOMAIN || ""; },
