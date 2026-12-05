@@ -7,7 +7,7 @@ import { getDb } from "./queries/connection";
 import { outreachCampaigns, outreachLogs, professionalLeads } from "@db/schema";
 import { eq, desc, and, ne } from "drizzle-orm";
 import { openaiChat, openaiStructured } from "./lib/openai";
-import { ZERO_HALLUCINATION_PREAMBLE } f/**
+import { ZERO_HALLUCINATION_PREAMBLE } from "./agent-prompts";
  * Generate a buyer SEGMENT description using AI.
  *
  * This never creates a person: no invented names, no named institutions,
