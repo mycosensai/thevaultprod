@@ -66,7 +66,8 @@ const BOXED_IN_PREAMBLE = `THE BOX — ABSOLUTE BOUNDARIES (VIOLATION = OUTPUT D
 // ─── REDDIT SEARCH (public API, no auth) ───
 async function searchRedditForBuyers(
   query: string,
-  subreddits?: string[]
+  subreddits?: string[],
+  fetchErrors?: string[]
 ): Promise<Array<typeof internetResearch.$inferInsert>> {
   const findings: Array<typeof internetResearch.$inferInsert> = [];
   const searchQueries = [
@@ -88,7 +89,7 @@ async function searchRedditForBuyers(
         },
         signal: AbortSignal.timeout(8000),
       });
-      if (!resp.ok) continue;
+      if (!resp.ok) { fetchErrors?.push(`Reddit search failed (HTTP ${resp.status})`); continue; }
 
       const data = await resp.json();
       const posts = data?.data?.children || [];
@@ -121,7 +122,8 @@ async function searchRedditForBuyers(
         });
       }
     } catch {
-      // Silently skip failed searches — the BOX stays intact
+      // Record the failure so an empty result is never read as "no buyers"
+      fetchErrors?.push("Reddit search failed (network error)");
     }
   }
 
@@ -132,9 +134,13 @@ async function searchRedditForBuyers(
 async function searchXForBuyers(
   query: string,
   itemName: string,
-  bearerToken?: string
+  bearerToken?: string,
+  fetchErrors?: string[]
 ): Promise<Array<typeof internetResearch.$inferInsert>> {
-  if (!bearerToken) return [];
+  if (!bearerToken) {
+    fetchErrors?.push("X search skipped: X_BEARER_TOKEN is not configured");
+    return [];
+  }
 
   const findings: Array<typeof internetResearch.$inferInsert> = [];
   try {
@@ -144,7 +150,7 @@ async function searchXForBuyers(
       headers: { Authorization: `Bearer ${bearerToken}` },
       signal: AbortSignal.timeout(8000),
     });
-    if (!resp.ok) return [];
+    if (!resp.ok) { fetchErrors?.push(`X search failed (HTTP ${resp.status})`); return []; }
 
     const data = await resp.json();
     const tweets = data?.data || [];
@@ -176,7 +182,7 @@ async function searchXForBuyers(
       });
     }
   } catch {
-    // Silently skip
+    fetchErrors?.push("X search failed (network error)");
   }
 
   return findings;
@@ -338,12 +344,17 @@ export const internetResearchRouter = createRouter({
       });
 
       // Perform internet searches (BOXED IN — only buyer-related)
-      const redditFindings = await searchRedditForBuyers(input.itemName);
-      const xFindings = await searchXForBuyers(input.itemName, input.itemName, env.xClientSecret || undefined);
+      const fetchErrors: string[] = [];
+      const redditFindings = await searchRedditForBuyers(input.itemName, undefined, fetchErrors);
+      const xFindings = await searchXForBuyers(input.itemName, input.itemName, env.xBearerToken || undefined, fetchErrors);
       const allRaw = [...redditFindings, ...xFindings];
 
       // AI analysis layer (only scores real data)
-      const { analyzed, summary, buyingSignals } = await analyzeFindings(input.itemName, allRaw);
+      const { analyzed, summary: rawSummary, buyingSignals } = await analyzeFindings(input.itemName, allRaw);
+      // A failed fetch must never read as "no buyers exist".
+      const summary = fetchErrors.length > 0 && analyzed.length === 0
+        ? `Search incomplete: ${fetchErrors.join("; ")}. Zero results here does not mean no buyers exist.`
+        : rawSummary;
 
       // Enforce BOX on each finding
       let boundaryViolations = 0;
@@ -403,6 +414,7 @@ export const internetResearchRouter = createRouter({
         buyingSignals,
         boundaryViolations,
         summary,
+        fetchErrors,
         boxedIn: true,
         message: `Research completed within BOX boundaries. ${stored.length} findings stored, ${boundaryViolations} blocked for safety.`,
       };
