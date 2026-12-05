@@ -196,7 +196,7 @@ export async function autoTriggerFromAction(
         institution: target.industry,
         outreachMethod: "autonomous",
         message: msg.body,
-        status: "sent",
+        status: "generated_not_sent",
         confidence: msg.score,
       });
 
@@ -209,7 +209,7 @@ export async function autoTriggerFromAction(
         contactTitle: "Partnerships Director",
         messageBody: msg.body,
         priority: 2,
-        status: "sent",
+        status: "generated_not_sent",
         assignedAgent: "outreach",
       });
 
@@ -224,7 +224,7 @@ export async function autoTriggerFromAction(
       status: "complete",
       outcome: "verified",
       engineerOutput: JSON.stringify({ itemName, sent, blocked, duration: Date.now() - startTime }) || "{}",
-      verificationOutput: `Auto-trigger ${actionType}: ${sent} sent, ${blocked} blocked`,
+      verificationOutput: `Auto-trigger ${actionType}: ${sent} generated (not sent), ${blocked} blocked`,
       reviewVerdict: "pass",
       durationSeconds: Math.round((Date.now() - startTime) / 1000),
     });
