@@ -6,6 +6,8 @@ import { eq, desc } from "drizzle-orm";
 import { openaiChat, openaiVision } from "./lib/openai";
 import { autoTriggerFromAction } from "./lib/auto-trigger";
 import { getCommissionRateFromTiers } from "./lib/commission";
+import { checkHallucinations } from "./lib/hallucination-guard";
+import { appraisalAnalysisSchema } from "./lib/ai-output-schemas";
 
 /**
  * Build a strict anti-hallucination appraisal prompt.
@@ -115,70 +117,80 @@ export const appraisalRouter = createRouter({
               max_tokens: 4096,
             })).choices[0]?.message?.content ?? "";
 
-        // Parse the AI response
-        let analysis: any;
-        try {
-          const jsonMatch = text.match(/\{[\s\S]*\}/);
-          if (jsonMatch) {
-            analysis = JSON.parse(jsonMatch[0]);
-          } else {
-            throw new Error("No JSON found in response");
-          }
-        } catch {
-          // Fallback: extract any dollar amount as rough estimate
-          const valueMatch = text.match(/\$?([\d,]+(?:\.\d{2})?)\s/);
-          const estimatedValue = valueMatch
-            ? parseFloat(valueMatch[1].replace(/,/g, ""))
-            : 0;
-          analysis = {
-            estimatedValue,
-            valueRangeLow: estimatedValue > 0 ? estimatedValue * 0.5 : 0,
-            valueRangeHigh: estimatedValue > 0 ? estimatedValue * 1.5 : 0,
-            confidence: "low",
-            conditionAssessment: "Unable to assess from provided information.",
-            marketAnalysis: text.substring(0, 800),
-            comparableSales: [],
-            factorsIncreasingValue: [],
-            factorsDecreasingValue: [],
-            disclaimer: "This is an AI-generated estimate for informational purposes only. It is NOT a certified appraisal.",
-          };
+        // Parse the AI response. Any failure rejects the appraisal:
+        // no defaulted values and no regex-extracted dollar amounts.
+        const jsonMatch = text.match(/\{[\s\S]*\}/);
+        if (!jsonMatch) {
+          throw new Error("Appraisal engine returned an unreadable response. No estimate was recorded.");
         }
+        let rawAnalysis: unknown;
+        try {
+          rawAnalysis = JSON.parse(jsonMatch[0]);
+        } catch {
+          throw new Error("Appraisal engine returned malformed JSON. No estimate was recorded.");
+        }
+        const parsed = appraisalAnalysisSchema.safeParse(rawAnalysis);
+        if (!parsed.success) {
+          throw new Error(`Appraisal engine response failed validation: ${parsed.error.issues.map((i) => i.message).join("; ")}. No estimate was recorded.`);
+        }
+        const analysis = parsed.data;
 
-        const ev = Number(analysis.estimatedValue) || 0;
+        const ev = analysis.estimatedValue;
         const commissionRate = await getCommissionRateFromTiers(db, ev);
         const commissionEstimate = ev * (parseFloat(commissionRate) / 100);
+
+        // Hallucination guard on the narrative before it is stored or shown.
+        // A critical flag stores the appraisal as "flagged" (provisional),
+        // never as a final completed appraisal.
+        let guardFlagged = false;
+        let guardSummary = "";
+        try {
+          const report = await checkHallucinations(analysis.marketAnalysis, input.category);
+          if (report.overall_risk === "critical" || report.hallucination_count > 0) {
+            guardFlagged = true;
+            guardSummary = report.summary;
+          }
+        } catch {
+          // Guard unavailable: the strict prompt rules and schema validation
+          // above still apply; do not block the appraisal on the guard itself.
+        }
+        const finalStatus = ev === 0 ? "failed" : guardFlagged ? "flagged" : "completed";
+        const storedAnalysis = guardFlagged
+          ? `${analysis.marketAnalysis}\n\n[VERIFICATION NOTICE: This analysis was flagged by automated fact checking (${guardSummary}). Treat it as provisional and verify independently before relying on it.]`
+          : analysis.marketAnalysis;
 
         // Update appraisal with results
         await db.update(appraisals).set({
           estimatedValue: String(ev),
-          valueRangeLow: String(Number(analysis.valueRangeLow) || ev * 0.5),
-          valueRangeHigh: String(Number(analysis.valueRangeHigh) || ev * 1.5),
-          confidence: analysis.confidence || "low",
-          marketAnalysis: analysis.marketAnalysis || "No market analysis available.",
-          comparableSales: JSON.stringify(analysis.comparableSales || []),
-          status: ev > 0 ? "completed" : "failed",
+          valueRangeLow: String(analysis.valueRangeLow),
+          valueRangeHigh: String(analysis.valueRangeHigh),
+          confidence: analysis.confidence,
+          marketAnalysis: storedAnalysis,
+          comparableSales: JSON.stringify(analysis.comparableSales),
+          status: finalStatus,
           commissionEstimate: String(commissionEstimate),
           commissionRate: commissionRate,
         }).where(eq(appraisals.id, appraisalId));
 
         // ─── AUTONOMOUS TRIGGER: Dispatch outreach agents on high-value appraisal ───
-        if (ev >= 1000) {
+        if (ev >= 1000 && finalStatus === "completed") {
           autoTriggerFromAction("appraise", input.itemName, input.category, ev);
         }
 
         return {
           id: appraisalId,
-          status: ev > 0 ? "completed" : "failed",
+          status: finalStatus,
           estimatedValue: ev,
-          valueRangeLow: Number(analysis.valueRangeLow) || ev * 0.5,
-          valueRangeHigh: Number(analysis.valueRangeHigh) || ev * 1.5,
-          confidence: analysis.confidence || "low",
-          conditionAssessment: analysis.conditionAssessment || "Not assessed.",
-          marketAnalysis: analysis.marketAnalysis || "",
-          comparableSales: analysis.comparableSales || [],
-          factorsIncreasingValue: analysis.factorsIncreasingValue || [],
-          factorsDecreasingValue: analysis.factorsDecreasingValue || [],
-          disclaimer: analysis.disclaimer || "This is an AI-generated estimate for informational purposes only.",
+          valueRangeLow: analysis.valueRangeLow,
+          valueRangeHigh: analysis.valueRangeHigh,
+          confidence: analysis.confidence,
+          conditionAssessment: analysis.conditionAssessment,
+          marketAnalysis: storedAnalysis,
+          comparableSales: analysis.comparableSales,
+          factorsIncreasingValue: analysis.factorsIncreasingValue,
+          factorsDecreasingValue: analysis.factorsDecreasingValue,
+          disclaimer: analysis.disclaimer || "This is an AI-generated estimate for informational purposes only. It is NOT a certified appraisal.",
+          verificationFlagged: guardFlagged,
           commissionRate,
           commissionEstimate,
         };
