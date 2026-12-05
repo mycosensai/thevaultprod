@@ -1,140 +1,109 @@
 /**
- * COMPREHENSIVE SECURITY & ANTI-HALLUCINATION TEST SUITE
- *
- * This file documents the verification of:
- * 1. Appraisal System — no fake sales data, honest confidence levels
- * 2. Social Leads System — real API scraping, no fictional profiles
+ * HONESTY VERIFICATION — reads the ACTUAL source files and asserts the
+ * anti-hallucination safeguards are present and the fabrication patterns
+ * are absent. (Previous version asserted on string constants copied into
+ * the test file itself, which proved nothing about the source.)
  */
 import { describe, it, expect } from "vitest";
+import { readFileSync } from "node:fs";
 
-// ─── PROMPT SNIPPETS (extracted at build time) ───
-const APPRAISER_PROMPT_SNIPPETS = [
-  "NEVER invent specific sold listings",
-  "NEVER provide URLs, listing IDs, or specific dates",
-  "high" , "medium", "low",
-  "temperature: 0.2",
-  "No JSON found in response",
-  "valueMatch = text.match",
-  "This is an AI-generated estimate for informational purposes only",
-  'z.string().min(1).max(200)',
-  'z.string().max(2000).optional()',
-  'z.string().url().optional()',
-  'status: "pending"',
-  '"completed"',
-  '"failed"',
-  "set estimatedValue to 0",
-];
+function src(relFromApi: string): string {
+  return readFileSync(new URL(relFromApi, import.meta.url), "utf8");
+}
 
-const SOCIAL_PROMPT_SNIPPETS = [
-  "reddit.com/search.json",
-  "User-Agent",
-  "api.x.com/2/tweets/search/recent",
-  "Do NOT invent any posts",
-  "Do NOT make up usernames",
-  "NOT fictional",
-  "NOT AI-generated",
-  "Only score the posts provided",
-  "isRealData: true",
-  "disclaimer",
-  "do not generate fake profiles",
-  "www.reddit.com",
-  "x.com",
-  "No public social media mentions found for this item in the last year",
-  "logAudit",
-  "social_search_completed",
-  "listing.sellerId !== user.id",
-  "temperature: 0.1",
-  "sanitizeForPrompt",
-  '{ leads: [], summary:',
-  '{ leads: rawLeads,',
-];
+const outreach = src("./outreach-router.ts");
+const expert = src("./expert-router.ts");
+const appraisal = src("./appraisal-router.ts");
+const autoTrigger = src("./lib/auto-trigger.ts");
+const social = src("./social-router.ts");
+const research = src("./internet-research-router.ts");
+const prompts = src("./agent-prompts.ts");
+const proverifyPage = src("../src/pages/ProVerify.tsx");
 
-describe("APPRAISAL SYSTEM — Anti-Hallucination Verification", () => {
-  it("prompt contains NEVER invent rule", () => {
-    expect(APPRAISER_PROMPT_SNIPPETS[0]).toContain("NEVER invent");
+describe("OUTREACH — no fabricated leads", () => {
+  it("does not generate a 'real-sounding professional'", () => {
+    expect(outreach).not.toContain("real-sounding professional");
   });
-  it("prompt contains no-URLs rule", () => {
-    expect(APPRAISER_PROMPT_SNIPPETS[1]).toContain("NEVER provide URLs");
+  it("has no invented-expert archetype pool", () => {
+    expect(outreach).not.toContain("expertArchetypes");
   });
-  it("has high/medium/low confidence levels", () => {
-    expect(APPRAISER_PROMPT_SNIPPETS[2]).toBe("high");
-    expect(APPRAISER_PROMPT_SNIPPETS[3]).toBe("medium");
+  it("does not store AI outreach as 'interested'", () => {
+    expect(outreach).not.toContain('status: "interested"');
   });
-  it("uses low temperature (0.2)", () => {
-    expect(APPRAISER_PROMPT_SNIPPETS[5]).toContain("0.2");
+  it("marks AI generated leads with the unverified status", () => {
+    expect(outreach).toContain("AI_GENERATED_LEAD_STATUS");
   });
-  it("has fallback parser for malformed responses", () => {
-    expect(APPRAISER_PROMPT_SNIPPETS[7]).toContain("valueMatch");
+  it("uses the zero-hallucination preamble for generation", () => {
+    expect(outreach).toContain("ZERO_HALLUCINATION_PREAMBLE");
   });
-  it("includes AI disclaimer", () => {
-    expect(APPRAISER_PROMPT_SNIPPETS[8]).toContain("informational purposes only");
+  it("gates delivery on verified leads only", () => {
+    expect(outreach).toContain("partitionDeliverableLeads");
   });
-  it("validates inputs via Zod", () => {
-    expect(APPRAISER_PROMPT_SNIPPETS[9]).toContain("z.string()");
-  });
-  it("has status lifecycle", () => {
-    expect(APPRAISER_PROMPT_SNIPPETS[12]).toContain("pending");
-    expect(APPRAISER_PROMPT_SNIPPETS[13]).toContain("completed");
-  });
-  it("returns 0 when insufficient data", () => {
-    expect(APPRAISER_PROMPT_SNIPPETS[15]).toContain("set estimatedValue to 0");
+  it("public ProVerify copy makes no verified-buyer promise", () => {
+    expect(proverifyPage).not.toContain("verified professionals worldwide");
+    expect(proverifyPage).not.toContain("at least 5 interested buyers");
   });
 });
 
-describe("SOCIAL LEADS SYSTEM — Real Data Verification", () => {
-  it("uses real Reddit public API", () => {
-    expect(SOCIAL_PROMPT_SNIPPETS[0]).toContain("reddit.com/search.json");
+describe("PROVERIFY — no impersonation, no invented scores", () => {
+  it("never prompts the model to be the named expert", () => {
+    expect(expert).not.toContain("You are Dr.");
   });
-  it("uses real X API v2", () => {
-    expect(SOCIAL_PROMPT_SNIPPETS[2]).toContain("api.x.com");
+  it("frames reviews as an AI panel simulation", () => {
+    expect(expert).toContain("AI REVIEW PANEL SIMULATION");
   });
-  it("explicitly tells AI NOT to invent posts", () => {
-    expect(SOCIAL_PROMPT_SNIPPETS[3]).toContain("Do NOT invent");
+  it("forbids invented comparable sales", () => {
+    expect(expert).toContain("comparableSales MUST be an empty array");
   });
-  it("explicitly tells AI NOT to make up usernames", () => {
-    expect(SOCIAL_PROMPT_SNIPPETS[4]).toContain("Do NOT make up usernames");
+  it("does not publish reviews by default", () => {
+    expect(expert).toContain("isPublished: false");
+    expect(expert).not.toContain("isPublished: true");
   });
-  it("states posts are NOT fictional", () => {
-    expect(SOCIAL_PROMPT_SNIPPETS[5]).toContain("NOT fictional");
+  it("has no silent numeric score fallback", () => {
+    expect(expert).not.toContain("authenticityScore: 70, valueScore: 60, conditionScore: 65");
   });
-  it("states posts are NOT AI-generated", () => {
-    expect(SOCIAL_PROMPT_SNIPPETS[6]).toContain("NOT AI-generated");
-  });
-  it("tells AI to ONLY score provided posts", () => {
-    expect(SOCIAL_PROMPT_SNIPPETS[7]).toContain("Only score");
-  });
-  it("sets isRealData: true", () => {
-    expect(SOCIAL_PROMPT_SNIPPETS[8]).toContain("isRealData");
-  });
-  it("includes honesty disclaimer", () => {
-    expect(SOCIAL_PROMPT_SNIPPETS[10]).toContain("do not generate fake profiles");
-  });
-  it("generates real URLs", () => {
-    expect(SOCIAL_PROMPT_SNIPPETS[11]).toContain("reddit.com");
-    expect(SOCIAL_PROMPT_SNIPPETS[12]).toContain("x.com");
-  });
-  it("handles empty results honestly", () => {
-    expect(SOCIAL_PROMPT_SNIPPETS[13]).toContain("No public social media mentions found");
-  });
-  it("uses low temperature (0.1)", () => {
-    expect(SOCIAL_PROMPT_SNIPPETS[17]).toContain("0.1");
-  });
-  it("uses sanitizeForPrompt", () => {
-    expect(SOCIAL_PROMPT_SNIPPETS[18]).toContain("sanitizeForPrompt");
-  });
-  it("returns empty array when no posts found", () => {
-    expect(SOCIAL_PROMPT_SNIPPETS[19]).toContain("leads: []");
-  });
-  it("raw leads pass through when AI refinement fails", () => {
-    expect(SOCIAL_PROMPT_SNIPPETS[20]).toContain("rawLeads");
+  it("consensus summary uses the messages API with a safe fallback", () => {
+    expect(expert).toContain("Consensus summary unavailable");
+    expect(expert).not.toContain("await openaiChat({ model: \"gpt-4o\", prompt })");
   });
 });
 
-describe("HALLUCINATION ATTACK SCENARIOS", () => {
-  it("appraisal: AI cannot invent eBay listings", () => {
-    expect(APPRAISER_PROMPT_SNIPPETS[0]).toContain("NEVER invent");
+describe("APPRAISER — schema validated, guarded, no regex fallback", () => {
+  it("validates model JSON against the zod schema", () => {
+    expect(appraisal).toContain("appraisalAnalysisSchema");
   });
-  it("social: AI cannot create fake usernames", () => {
-    expect(SOCIAL_PROMPT_SNIPPETS[4]).toContain("Do NOT make up usernames");
+  it("has no regex dollar-amount fallback", () => {
+    expect(appraisal).not.toContain("valueMatch");
+  });
+  it("runs the hallucination guard before persisting", () => {
+    expect(appraisal).toContain("checkHallucinations");
+  });
+  it("can store a flagged (provisional) appraisal", () => {
+    expect(appraisal).toContain('"flagged"');
+  });
+});
+
+describe("AUTO-TRIGGER — truthful records", () => {
+  it("never records generated outreach as sent", () => {
+    expect(autoTrigger).not.toContain('status: "sent"');
+    expect(autoTrigger).toContain("generated_not_sent");
+  });
+});
+
+describe("SOCIAL / RESEARCH — real fetches, honest failures", () => {
+  it("uses the X bearer token, not the OAuth client secret", () => {
+    expect(social).toContain("env.xBearerToken");
+    expect(research).toContain("env.xBearerToken");
+  });
+  it("surfaces fetch errors instead of silent empty results", () => {
+    expect(social).toContain("fetchErrors");
+    expect(research).toContain("fetchErrors");
+  });
+});
+
+describe("SUPPORT PROMPT — single source of truth for fees", () => {
+  it("builds fee lines from the commission policy module", () => {
+    expect(prompts).toContain("COMMISSION_POLICY_SENTENCE");
+    expect(prompts).toContain("NO_EXTRA_FEES_SENTENCE");
   });
 });
