@@ -10,5 +10,7 @@ Disallow: /crypto-checkout
 Disallow: /wallet-pay
 Disallow: /leads
 Disallow: /social-leads
+Disallow: /internal-backup-keys
+Disallow: /api/v1/internal/
 
 Sitemap: https://thevaultdfw.win/sitemap.xml
