@@ -45,11 +45,29 @@ function pruneRateLimitStore(now: number) {
   }
 }
 
+function runningOnVercel(): boolean {
+  const proc = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process;
+  return proc?.env?.VERCEL === "1";
+}
+
+function firstHop(header: string | null): string {
+  return header?.split(",")[0]?.trim() || "";
+}
+
+/**
+ * Client address for rate limits and audit logs.
+ * Cloudflare sets cf-connecting-ip and clients cannot replace it.
+ * Vercel overwrites x-vercel-forwarded-for; cf-connecting-ip and
+ * x-forwarded-for are client-controlled there, so they are ignored.
+ */
 export function getClientIP(req: Request): string {
+  if (runningOnVercel()) {
+    return firstHop(req.headers.get("x-vercel-forwarded-for")) || firstHop(req.headers.get("x-real-ip")) || "unknown";
+  }
   return (
     req.headers.get("cf-connecting-ip") ||
-    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    req.headers.get("x-real-ip") ||
+    firstHop(req.headers.get("x-forwarded-for")) ||
+    firstHop(req.headers.get("x-real-ip")) ||
     "unknown"
   );
 }

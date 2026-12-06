@@ -174,15 +174,13 @@ app.use("/api/*", cors(getCorsConfig()));
 app.use(trimTrailingSlash());
 
 app.use("/api/*", async (c, next) => {
-  if (
-    c.req.path === "/api/stripe/webhook" ||
-    c.req.path === "/api/internal-backup-keys" ||
-    c.req.path.startsWith("/api/v1/internal/")
-  ) {
+  if (c.req.path === "/api/stripe/webhook") {
     await next();
     return;
   }
 
+  const isHoneypot =
+    c.req.path === "/api/internal-backup-keys" || c.req.path.startsWith("/api/v1/internal/");
   const isAuth =
     c.req.path.includes("/api/auth/") ||
     c.req.path.includes("/api/oauth/callback/") ||
@@ -191,7 +189,13 @@ app.use("/api/*", async (c, next) => {
     c.req.path.includes("oauth.initiate") ||
     c.req.path.includes("oauth.callback");
 
-  const config = isAuth ? { maxRequests: 5, windowMs: 60_000 } : undefined;
+  // Honeypot responses sleep 300ms. Cap them on this shared function so they
+  // cannot hold the Hobby isolate ahead of login and webhooks.
+  const config = isHoneypot
+    ? { maxRequests: 10, windowMs: 60_000 }
+    : isAuth
+      ? { maxRequests: 5, windowMs: 60_000 }
+      : undefined;
   const result = await checkRateLimit(c.req.raw, config, getD1(c.env));
 
   if (!result.allowed) {

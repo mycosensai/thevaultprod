@@ -17,6 +17,8 @@
  * swallowed: a honeypot must never break or slow a response in a visible way.
  */
 
+import { getClientIP } from "../security.js";
+
 export interface HoneypotEnv {
   DB?: unknown;
   thevault?: unknown;
@@ -260,11 +262,7 @@ export interface HoneypotHitInfo {
 function hitInfoFromRequest(request: Request): HoneypotHitInfo {
   const url = new URL(request.url);
   const cf = (request as Request & { cf?: { country?: string } }).cf;
-  const forwarded = request.headers.get("x-forwarded-for") || "";
-  const ip =
-    request.headers.get("cf-connecting-ip") ||
-    forwarded.split(",")[0].trim() ||
-    "unknown";
+  const ip = getClientIP(request);
   return {
     ts: Date.now(),
     ip,

@@ -239,6 +239,18 @@ describe("shared /api routes", () => {
     const wallets = await pages("https://thevaultdfw.win/api/v1/internal/wallets?page=1", { APP_SECRET });
     expect(wallets.status).toBe(200);
 
+    const honeypotHeaders = { "x-forwarded-for": "203.0.113.50" };
+    let blocked = 0;
+    for (let i = 0; i < 11; i++) {
+      const response = await pages(
+        "https://thevaultdfw.win/api/v1/internal/keys?page=1",
+        { APP_SECRET },
+        { headers: honeypotHeaders },
+      );
+      if (response.status === 429) blocked++;
+    }
+    expect(blocked).toBe(1);
+
     const page = await backupKeys({
       request: new Request("https://thevaultdfw.win/internal-backup-keys"),
       env: {},

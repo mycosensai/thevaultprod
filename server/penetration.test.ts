@@ -6,7 +6,7 @@
 
 import { afterEach, describe, it, expect } from "vitest";
 import { resetCloudflareEnv, setCloudflareEnv } from "./lib/env.js";
-import { sanitizeInput, sanitizeObject, sanitizeForPrompt, checkRateLimit, validatePasswordStrength, validateUrl, isTokenRevoked, getSecurityHeaders } from "./security.js";
+import { sanitizeInput, sanitizeObject, sanitizeForPrompt, checkRateLimit, validatePasswordStrength, validateUrl, isTokenRevoked, getSecurityHeaders, getClientIP } from "./security.js";
 
 // ─── XSS / INJECTION TESTS ───
 describe("XSS & Injection Prevention", () => {
@@ -130,6 +130,42 @@ describe("Token Revocation", () => {
     const now = Date.now();
     const issuedAt = now - 1000; // Token issued 1 second ago
     expect(issuedAt < now).toBe(true);
+  });
+});
+
+describe("client address for rate limits", () => {
+  const previousVercel = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.VERCEL;
+
+  afterEach(() => {
+    const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env;
+    if (!env) return;
+    if (previousVercel === undefined) delete env.VERCEL;
+    else env.VERCEL = previousVercel;
+  });
+
+  it("keeps Cloudflare's connecting IP ahead of a spoofed Vercel header", () => {
+    const req = new Request("https://thevaultdfw.win/api/auth/login", {
+      headers: {
+        "cf-connecting-ip": "203.0.113.10",
+        "x-vercel-forwarded-for": "198.51.100.20",
+        "x-forwarded-for": "198.51.100.30",
+      },
+    });
+    expect(getClientIP(req)).toBe("203.0.113.10");
+  });
+
+  it("ignores a spoofed connecting IP when the request is on Vercel", () => {
+    const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env;
+    if (!env) throw new Error("process.env is unavailable");
+    env.VERCEL = "1";
+    const req = new Request("https://thevaultprod.vercel.app/api/auth/login", {
+      headers: {
+        "cf-connecting-ip": "198.51.100.20",
+        "x-forwarded-for": "198.51.100.30",
+        "x-vercel-forwarded-for": "203.0.113.10, 76.76.21.21",
+      },
+    });
+    expect(getClientIP(req)).toBe("203.0.113.10");
   });
 });
 
