@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "include": ["/api/*"],
+  "include": ["/api/*", "/internal-backup-keys"],
   "exclude": [
     "/",
     "/index.html",

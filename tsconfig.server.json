@@ -23,6 +23,6 @@
       "@db/*": ["./db/*"]
     }
   },
-  "include": ["api", "db"],
+  "include": ["server", "api", "db"],
   "exclude": []
 }
