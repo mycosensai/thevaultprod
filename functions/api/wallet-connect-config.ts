@@ -1,19 +1,9 @@
-import { walletConnectProjectIdFromEnv } from "../../src/lib/wallet-connect-project-id";
+import { walletConnectConfigResponse } from "../../server/lib/wallet-connect-config.js";
 
 type PagesContext = {
   env?: object;
 };
 
-const headers = {
-  "cache-control": "no-store",
-};
-
-export function walletConnectConfigResponse(env: object | undefined): Response {
-  const projectId = walletConnectProjectIdFromEnv(env ?? {});
-  if (!projectId) {
-    return Response.json({ enabled: false }, { headers });
-  }
-  return Response.json({ enabled: true, projectId }, { headers });
-}
+export { walletConnectConfigResponse };
 
 export const onRequestGet = (context: PagesContext) => walletConnectConfigResponse(context.env);

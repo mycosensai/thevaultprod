@@ -34,7 +34,7 @@ export default defineConfig([
     },
   },
   {
-    files: ['api/**'],
+    files: ['server/**', 'api/**', 'functions/**'],
     rules: {
       '@typescript-eslint/no-unused-vars': 'off',
       '@typescript-eslint/no-explicit-any': 'off',

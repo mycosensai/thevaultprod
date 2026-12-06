@@ -1,4 +1,4 @@
-import { BASE_CHAIN_ID } from "./clanker";
+import { BASE_CHAIN_ID } from "./clanker.js";
 
 export interface ReferenceToken {
   symbol: string;

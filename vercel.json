@@ -1,0 +1,15 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "vite",
+  "functions": {
+    "api/[...route].ts": {
+      "excludeFiles": "{server,tests}/**/*.{test,spec}.ts"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/internal-backup-keys",
+      "destination": "/api/internal-backup-keys"
+    }
+  ]
+}

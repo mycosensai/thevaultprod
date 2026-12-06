@@ -1,4 +1,4 @@
-import { getDb } from "../api/queries/connection";
+import { getDb } from "../server/queries/connection.js";
 
 async function migrate() {
   const db = getDb();

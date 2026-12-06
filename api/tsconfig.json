@@ -1,0 +1,23 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "baseUrl": "..",
+    "paths": {
+      "@/*": ["src/*"],
+      "@contracts/*": ["contracts/*"],
+      "@db/*": ["db/*"]
+    },
+    "strict": true,
+    "noImplicitAny": false,
+    "skipLibCheck": true,
+    "esModuleInterop": true,
+    "isolatedModules": true,
+    "types": [],
+    "noEmit": true
+  },
+  "include": ["./**/*.ts"],
+  "exclude": ["../server/**/*.test.ts", "../server/**/*.spec.ts"]
+}

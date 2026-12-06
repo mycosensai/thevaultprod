@@ -15,7 +15,7 @@ import {
   LISTING_PROMPT,
   COMPLIANCE_PROMPT,
   SOCIAL_PROMPT,
-} from "../api/agent-prompts";
+} from "../server/agent-prompts.js";
 
 const requiredChecks = [
   { name: "ZERO-HALLUCINATION CONTRACT", pattern: /ZERO-HALLUCINATION CONTRACT/i },
