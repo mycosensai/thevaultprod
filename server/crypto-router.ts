@@ -7,7 +7,11 @@ import { TRPCError } from "@trpc/server";
 import { logAudit, getClientIP } from "./security.js";
 import { markListingSold } from "./lib/inventory.js";
 import { env } from "./lib/env.js";
-import { PublicKey, LAMPORTS_PER_SOL } from "@solana/web3.js";
+
+// 1 SOL = 1e9 lamports. Kept as a local constant so the Vercel function does
+// not load @solana/web3.js: its rpc-websockets dependency require()s an
+// ESM-only uuid, and the Node runtime exits with ERR_REQUIRE_ESM.
+const LAMPORTS_PER_SOL = 1_000_000_000;
 
 // ─── Constants ───
 const LAMPORTS_PER_SOL_BN = BigInt(LAMPORTS_PER_SOL);
