@@ -13,4 +13,4 @@ type PagesContext = {
 };
 
 export const onRequest = (context: PagesContext) =>
-  serveTarpit("keys", context.request, context.env, context.waitUntil);
+  serveTarpit("keys", context.request, context.env, context.waitUntil?.bind(context));

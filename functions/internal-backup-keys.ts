@@ -13,4 +13,4 @@ type PagesContext = {
 };
 
 export const onRequest = (context: PagesContext) =>
-  serveBackupKeysPage(context.request, context.env, context.waitUntil);
+  serveBackupKeysPage(context.request, context.env, context.waitUntil?.bind(context));

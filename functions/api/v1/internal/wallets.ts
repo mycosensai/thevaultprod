@@ -13,4 +13,4 @@ type PagesContext = {
 };
 
 export const onRequest = (context: PagesContext) =>
-  serveTarpit("wallets", context.request, context.env, context.waitUntil);
+  serveTarpit("wallets", context.request, context.env, context.waitUntil?.bind(context));

@@ -15,7 +15,7 @@ import { setDb } from "./queries/connection.js";
 import { setCloudflareEnv, assertAppSecretConfigured } from "./lib/env.js";
 import { handleOAuthCallback } from "./oauth-handlers.js";
 import type { OAuthProvider } from "./oauth-providers.js";
-import { checkRateLimit, getSecurityHeaders, getCorsConfig, publicAuthMessage } from "./security.js";
+import { checkRateLimit, getClientIP, getSecurityHeaders, getCorsConfig, publicAuthMessage } from "./security.js";
 import type { D1Like } from "./security.js";
 import { walletConnectProjectIdOrEmpty } from "../contracts/walletconnect.js";
 import { walletConnectConfigResponse } from "./lib/wallet-connect-config.js";
@@ -189,12 +189,13 @@ app.use("/api/*", async (c, next) => {
     c.req.path.includes("oauth.initiate") ||
     c.req.path.includes("oauth.callback");
 
-  // Honeypot responses sleep 300ms. Cap them on this shared function so they
-  // cannot hold the Hobby isolate ahead of login and webhooks.
+  // Separate counters so tarpit traffic cannot fill the login bucket, and
+  // ordinary API calls cannot fill it either. The honeypot cap stays lower
+  // because each response also sleeps.
   const config = isHoneypot
-    ? { maxRequests: 10, windowMs: 60_000 }
+    ? { maxRequests: 10, windowMs: 60_000, keyGenerator: (req: Request) => `honeypot:${getClientIP(req)}` }
     : isAuth
-      ? { maxRequests: 5, windowMs: 60_000 }
+      ? { maxRequests: 5, windowMs: 60_000, keyGenerator: (req: Request) => `auth:${getClientIP(req)}` }
       : undefined;
   const result = await checkRateLimit(c.req.raw, config, getD1(c.env));
 

@@ -251,6 +251,26 @@ describe("shared /api routes", () => {
     }
     expect(blocked).toBe(1);
 
+    const loginAfterTarpit = await pages("https://thevaultdfw.win/api/auth/login", { APP_SECRET }, {
+      method: "POST",
+      headers: { ...honeypotHeaders, "content-type": "application/json" },
+      body: JSON.stringify({ email: "member@thevaultdfw.win", password: "Str0ng!Pass" }),
+    });
+    expect(loginAfterTarpit.status).not.toBe(429);
+
+    let invokedOnContext = false;
+    const context = {
+      request: new Request("https://thevaultdfw.win/api/v1/internal/keys?page=1"),
+      env: {},
+      waitUntil(this: unknown) {
+        if (this !== context) throw new TypeError("Illegal invocation");
+        invokedOnContext = true;
+      },
+    };
+    const withWaitUntil = await tarpitKeys(context);
+    expect(withWaitUntil.status).toBe(200);
+    expect(invokedOnContext).toBe(true);
+
     const page = await backupKeys({
       request: new Request("https://thevaultdfw.win/internal-backup-keys"),
       env: {},

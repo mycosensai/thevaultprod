@@ -11,8 +11,13 @@ type WaitUntil = (promise: Promise<unknown>) => void;
 
 function track(work: Promise<unknown>, waitUntil?: WaitUntil): Promise<void> {
   if (waitUntil) {
-    waitUntil(work);
-    return Promise.resolve();
+    try {
+      waitUntil(work);
+      return Promise.resolve();
+    } catch {
+      // A detached Pages waitUntil throws. Record the hit before responding.
+      return work.then(() => undefined);
+    }
   }
   return work.then(() => undefined);
 }
