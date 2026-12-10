@@ -3,7 +3,7 @@ import path from "node:path"
 import react from "@vitejs/plugin-react"
 import { VitePWA } from "vite-plugin-pwa"
 import { defineConfig } from "vite"
-import { walletConnectEnvFileNames, walletConnectProjectIdFromSources } from "./api/lib/wallet-connect-build-env"
+import { walletConnectEnvFileNames, walletConnectProjectIdFromSources } from "./server/lib/wallet-connect-build-env"
 
 function readWalletConnectEnvFiles(cwd: string, mode: string): Record<string, string | undefined> {
   const fileContents: Record<string, string | undefined> = {}
