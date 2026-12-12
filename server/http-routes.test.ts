@@ -70,6 +70,76 @@ async function stripeSignature(secret: string, payload: string, timestamp = Math
   return `t=${timestamp},v1=${hex}`;
 }
 
+function certDb() {
+  const certRow = {
+    id: 1,
+    listing_id: 115,
+    user_id: 32,
+    certificate_hash: "0xcert",
+    contract_address: "BUHPzhWXaVQ4PuDYcv6M3NEUL5ZDooZ7jYyUqyv5cDQ8",
+    token_id: "BUHPzhWX",
+    block_hash: "0xblock",
+    block_number: 1786798761,
+    network: "solana",
+    item_name: "TG Rolex Submariner",
+    item_description: null,
+    metadata_uri: "https://thevaultdfw.win/certificate/115",
+    status: "minted",
+    certification_fee: "0.005",
+    created_at: 1786798761,
+    updated_at: 1786798761,
+  };
+  // Drizzle's D1 driver reads selects through bind(...).raw(), which yields
+  // rows as arrays in select-column order (see db/schema.ts column order).
+  const certValues = [
+    certRow.id,
+    certRow.listing_id,
+    certRow.user_id,
+    certRow.certificate_hash,
+    certRow.contract_address,
+    certRow.token_id,
+    certRow.block_hash,
+    certRow.block_number,
+    certRow.network,
+    certRow.item_name,
+    certRow.item_description,
+    certRow.metadata_uri,
+    certRow.status,
+    certRow.certification_fee,
+    certRow.created_at,
+    certRow.updated_at,
+  ];
+  return {
+    prepare(sql: string) {
+      return {
+        bind(...values: unknown[]) {
+          const isCertSelect = sql.includes("blockchain_certs");
+          const byListing = sql.includes('"listing_id" = ?');
+          const wanted = Number(values[0]);
+          const hit = isCertSelect && (byListing ? certRow.listing_id === wanted : certRow.id === wanted);
+          return {
+            async run() {
+              return { meta: { changes: 1 } };
+            },
+            async first<T>() {
+              return (hit ? certRow : null) as T | null;
+            },
+            async all() {
+              return { results: hit ? [certRow] : [] };
+            },
+            async raw() {
+              return hit ? [certValues] : [];
+            },
+          };
+        },
+        async first() {
+          return { ok: 1 };
+        },
+      };
+    },
+  };
+}
+
 function memoryDb() {
   const events = new Map<string, string>();
   return {
@@ -207,6 +277,32 @@ describe("shared /api routes", () => {
     });
     expect(duplicate.status).toBe(200);
     expect(await duplicate.json()).toMatchObject({ ok: true, duplicate: true, eventId: "evt_test_1" });
+  });
+
+  it("serves the legacy certificate route by id and by listing id", async () => {
+    const env = { APP_SECRET, VAULT_DOMAIN: "thevaultdfw.win", DB: certDb() };
+
+    const byId = await pages("https://thevaultdfw.win/api/certificates/legacy/1", env);
+    expect(byId.status).toBe(200);
+    const byIdBody = (await byId.json()) as { id: number; itemName: string; verificationUrl: string };
+    expect(byIdBody).toMatchObject({
+      id: 1,
+      itemName: "TG Rolex Submariner",
+      verificationUrl: "https://thevaultdfw.win/listing/115",
+    });
+
+    const byListing = await pages("https://thevaultdfw.win/api/certificates/legacy/115", env);
+    expect(byListing.status).toBe(200);
+    const byListingBody = (await byListing.json()) as { id: number };
+    expect(byListingBody.id).toBe(1);
+
+    const missing = await pages("https://thevaultdfw.win/api/certificates/legacy/2", env);
+    expect(missing.status).toBe(404);
+    expect(await missing.json()).toEqual({ error: "Certificate not found", id: 2 });
+
+    const invalid = await pages("https://thevaultdfw.win/api/certificates/legacy/abc", env);
+    expect(invalid.status).toBe(400);
+    expect(await invalid.json()).toEqual({ error: "Invalid certificate id", id: "abc" });
   });
 
   it("serves wallet connect config and the honeypot routes", async () => {
