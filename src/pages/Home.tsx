@@ -338,7 +338,7 @@ function HowItWorksSection() {
       num: '02',
       icon: <ShieldCheck className="w-6 h-6" />,
       title: 'List Your Item',
-      desc: 'Create your listing with no listing fee. Commission is 5% under $1,000, 7% from $1,000 to $10,000, and 5% over $10,000.',
+      desc: 'Create your listing with no listing fee. Commission is 15% under $1,000, 10% from $1,000 to $10,000, and 5% over $10,000.',
     },
     {
       num: '03',

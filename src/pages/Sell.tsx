@@ -227,7 +227,7 @@ export default function Sell() {
         <div className="mb-8 p-4 border border-[#C9A84C]/30 bg-[#C9A84C]/5 text-center">
           <p className="text-[10px] text-[#C9A84C] tracking-[2px] uppercase font-semibold mb-1">No Listing Fee</p>
           <p className="text-[10px] text-[#8A6E2F] max-w-lg mx-auto">
-            {NO_EXTRA_FEES_SENTENCE} Commission is 5% under $1,000, 7% from $1,000 to $10,000, and 5% over $10,000, collected only when an item sells. We do not take possession of items.
+            {NO_EXTRA_FEES_SENTENCE} Commission is 15% under $1,000, 10% from $1,000 to $10,000, and 5% over $10,000, collected only when an item sells. We do not take possession of items.
           </p>
         </div>
 
