@@ -11,7 +11,9 @@ import { fetchRequestHandler, type FetchCreateContextFnOptions } from "@trpc/ser
 
 import { appRouter } from "./router.js";
 import { createContext } from "./context.js";
-import { setDb } from "./queries/connection.js";
+import { getDb, setDb } from "./queries/connection.js";
+import { blockchainCerts } from "../db/schema.js";
+import { eq } from "drizzle-orm";
 import { setCloudflareEnv, assertAppSecretConfigured } from "./lib/env.js";
 import { handleOAuthCallback } from "./oauth-handlers.js";
 import type { OAuthProvider } from "./oauth-providers.js";
@@ -414,6 +416,38 @@ app.all("/internal-backup-keys", (c) =>
 app.all("/api/internal-backup-keys", (c) =>
   serveBackupKeysPage(c.req.raw, c.env as HoneypotEnv, c.executionCtx?.waitUntil?.bind(c.executionCtx)),
 );
+
+// Legacy REST alias for certificate lookups. Older links, QR codes, and
+// token metadata still call /api/certificates/legacy/<number>; the number is
+// a blockchain_certs id, but some legacy callers use the listing id instead
+// (certificate 1's own metadata URI names its listing, 115), so fall back to
+// a listing_id match before answering 404. The payload matches the public
+// shape served by the blockchain.getById tRPC query.
+app.get("/api/certificates/legacy/:id", async (c) => {
+  const rawId = c.req.param("id");
+  const id = Number(rawId);
+  if (!Number.isInteger(id) || id <= 0) {
+    return c.json({ error: "Invalid certificate id", id: rawId }, 400);
+  }
+  try {
+    const db = getDb();
+    const [byId] = await db.select().from(blockchainCerts).where(eq(blockchainCerts.id, id)).limit(1);
+    const row =
+      byId ??
+      (await db.select().from(blockchainCerts).where(eq(blockchainCerts.listingId, id)).limit(1))[0];
+    if (!row) {
+      return c.json({ error: "Certificate not found", id }, 404);
+    }
+    return c.json({
+      ...row,
+      verificationUrl: `https://thevaultdfw.win/listing/${row.listingId}`,
+    });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : String(err);
+    console.error("[Legacy Certificate Lookup Error]", message);
+    return c.json({ error: "Certificate lookup failed" }, 500);
+  }
+});
 
 app.all("/api/*", (c) => c.json({ error: "API route not found", path: c.req.path }, 404));
 
