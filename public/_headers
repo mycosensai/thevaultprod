@@ -23,6 +23,10 @@
   Content-Type: application/xml; charset=utf-8
   Cache-Control: public, max-age=3600
 
+/favicon.ico
+  Content-Type: image/x-icon
+  Cache-Control: public, max-age=86400
+
 /registerSW.js
   Cache-Control: public, max-age=0, must-revalidate
 

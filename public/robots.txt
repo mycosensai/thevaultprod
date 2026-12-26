@@ -1,10 +1,12 @@
 User-agent: *
 Allow: /
 Disallow: /admin
+Disallow: /account
 Disallow: /agents
 Disallow: /api/
 Disallow: /sale
 Disallow: /orders
+Disallow: /wishlist
 Disallow: /checkout
 Disallow: /crypto-checkout
 Disallow: /wallet-pay

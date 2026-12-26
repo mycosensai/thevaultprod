@@ -5,6 +5,9 @@ import MobileAppPrompt from './components/MobileAppPrompt'
 import { AdminOnly } from './components/AdminOnly'
 
 const Home = lazy(() => import('./pages/Home'))
+const Commission = lazy(() => import('./pages/Commission'))
+const HowItWorks = lazy(() => import('./pages/HowItWorks'))
+const Categories = lazy(() => import('./pages/Categories'))
 const Storefront = lazy(() => import('./pages/Storefront'))
 const ListingDetail = lazy(() => import('./pages/ListingDetail'))
 const Appraisal = lazy(() => import('./pages/Appraisal'))
@@ -56,6 +59,9 @@ export default function App() {
         <Routes>
           <Route element={<Layout />}>
             <Route path="/" element={<Home />} />
+            <Route path="/commission" element={<Commission />} />
+            <Route path="/how-it-works" element={<HowItWorks />} />
+            <Route path="/categories" element={<Categories />} />
             <Route path="/browse" element={<Storefront />} />
             <Route path="/listing/:id" element={<ListingDetail />} />
             <Route path="/appraisal" element={<Appraisal />} />

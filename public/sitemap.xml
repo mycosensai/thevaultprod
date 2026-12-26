@@ -2,6 +2,9 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://thevaultdfw.win/</loc></url>
   <url><loc>https://thevaultdfw.win/browse</loc></url>
+  <url><loc>https://thevaultdfw.win/categories</loc></url>
+  <url><loc>https://thevaultdfw.win/commission</loc></url>
+  <url><loc>https://thevaultdfw.win/how-it-works</loc></url>
   <url><loc>https://thevaultdfw.win/appraisal</loc></url>
   <url><loc>https://thevaultdfw.win/sell</loc></url>
   <url><loc>https://thevaultdfw.win/token-gallery</loc></url>
@@ -15,5 +18,4 @@
   <url><loc>https://thevaultdfw.win/returns</loc></url>
   <url><loc>https://thevaultdfw.win/shipping</loc></url>
   <url><loc>https://thevaultdfw.win/contact</loc></url>
-  <url><loc>https://thevaultdfw.win/login</loc></url>
 </urlset>
