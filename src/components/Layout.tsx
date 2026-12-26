@@ -5,25 +5,32 @@ import { LiabilityBanner, FooterDisclaimer } from '@/components/LiabilityDisclai
 import { WalletConnectButton } from '@/components/WalletConnectButton'
 import {
   Diamond, Search, Menu, X, LogOut, User, Shield, Mail,
-  Heart, ShoppingBag, HelpCircle,
+  Heart, ShoppingBag, HelpCircle, Calculator, Compass, LayoutGrid,
   Info, MessageCircle
 } from 'lucide-react'
 
 const navLinks = [
   { label: 'Browse', path: '/browse' },
+  { label: 'Categories', path: '/categories' },
+  { label: 'Commission', path: '/commission' },
+  { label: 'How It Works', path: '/how-it-works' },
   { label: 'Appraisal', path: '/appraisal' },
-  { label: 'ProVerify', path: '/proverify' },
   { label: 'Sell', path: '/sell' },
-  { label: 'Tokens', path: '/token-gallery' },
   { label: 'Support', path: '/support' },
 ]
 
-const footerPlatform = [
+const publicFooterPlatform = [
   { label: 'Browse Collection', path: '/browse' },
+  { label: 'Categories', path: '/categories' },
+  { label: 'Commission & Fees', path: '/commission' },
+  { label: 'How It Works', path: '/how-it-works' },
   { label: 'AI Appraisal', path: '/appraisal' },
   { label: 'ProVerify', path: '/proverify' },
   { label: 'Sell an Item', path: '/sell' },
   { label: 'Token Gallery', path: '/token-gallery' },
+]
+
+const authFooterPlatform = [
   { label: 'Wishlist', path: '/wishlist' },
   { label: 'My Orders', path: '/orders' },
 ]
@@ -75,6 +82,9 @@ export default function Layout() {
   }, [location.pathname])
 
   const isPaymentPage = ['/checkout/', '/crypto-checkout/', '/sell'].some(p => location.pathname.startsWith(p))
+  const footerPlatform = isAuthenticated
+    ? [...publicFooterPlatform, ...authFooterPlatform]
+    : publicFooterPlatform
 
   return (
     <div className="min-h-screen bg-[#080808]">
@@ -84,17 +94,17 @@ export default function Layout() {
       }`}>
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-16 lg:h-20">
-            <Link to="/" className="flex items-center gap-3 group">
+            <Link to="/" className="flex items-center gap-3 group shrink-0">
               <div className="w-8 h-8 lg:w-9 lg:h-9 border border-[#C9A84C] rotate-45 flex items-center justify-center group-hover:shadow-[0_0_15px_rgba(201,168,76,0.3)] transition-shadow">
                 <Diamond className="w-4 h-4 text-[#C9A84C] -rotate-45" />
               </div>
               <span className="font-cinzel text-lg lg:text-xl font-bold tracking-[4px] text-[#C9A84C] hidden sm:block">THE VAULT</span>
             </Link>
 
-            <div className="hidden xl:flex items-center gap-6">
+            <div className="hidden xl:flex items-center gap-5">
               {navLinks.map((link) => (
                 <Link key={link.path} to={link.path}
-                  className={`text-[10px] tracking-[3px] uppercase transition-colors ${
+                  className={`text-[10px] tracking-[2.5px] uppercase transition-colors whitespace-nowrap ${
                     location.pathname === link.path ? 'text-[#E8CB7A]' : 'text-[#C8BC98] hover:text-[#E8CB7A]'
                   }`}>
                   {link.label}
@@ -106,12 +116,16 @@ export default function Layout() {
               <Link to="/browse" className="text-[#C8BC98] hover:text-[#C9A84C] transition-colors" title="Search">
                 <Search className="w-4 h-4" />
               </Link>
-              <Link to="/wishlist" className="text-[#C8BC98] hover:text-[#C9A84C] transition-colors" title="Wishlist">
-                <Heart className="w-4 h-4" />
-              </Link>
-              <Link to="/orders" className="text-[#C8BC98] hover:text-[#C9A84C] transition-colors" title="My Orders">
-                <ShoppingBag className="w-4 h-4" />
-              </Link>
+              {isAuthenticated && (
+                <>
+                  <Link to="/wishlist" className="text-[#C8BC98] hover:text-[#C9A84C] transition-colors" title="Wishlist">
+                    <Heart className="w-4 h-4" />
+                  </Link>
+                  <Link to="/orders" className="text-[#C8BC98] hover:text-[#C9A84C] transition-colors" title="My Orders">
+                    <ShoppingBag className="w-4 h-4" />
+                  </Link>
+                </>
+              )}
               {isAdmin && (
                 <Link to="/admin" className="text-[#C8BC98] hover:text-[#C9A84C] transition-colors" title="Admin">
                   <Shield className="w-4 h-4" />
@@ -152,19 +166,38 @@ export default function Layout() {
         </div>
 
         {menuOpen && (
-          <div className="xl:hidden bg-[#080808]/98 backdrop-blur-xl border-t border-[#C9A84C]/20">
+          <div className="xl:hidden bg-[#080808]/98 backdrop-blur-xl border-t border-[#C9A84C]/20 max-h-[85vh] overflow-y-auto">
             <div className="px-4 py-6 space-y-1">
               {navLinks.map((link) => (
                 <Link key={link.path} to={link.path} className="block text-sm tracking-[3px] uppercase text-[#C8BC98] hover:text-[#E8CB7A] py-2.5 transition-colors">
                   {link.label}
                 </Link>
               ))}
+              <Link to="/proverify" className="block text-sm tracking-[3px] uppercase text-[#C8BC98] hover:text-[#E8CB7A] py-2.5 transition-colors">
+                ProVerify
+              </Link>
+              <Link to="/token-gallery" className="block text-sm tracking-[3px] uppercase text-[#C8BC98] hover:text-[#E8CB7A] py-2.5 transition-colors">
+                Tokens
+              </Link>
               <div className="border-t border-[#C9A84C]/20 pt-4 mt-4 space-y-1">
-                <Link to="/wishlist" className="flex items-center gap-3 text-sm text-[#C8BC98] hover:text-[#E8CB7A] py-2">
-                  <Heart className="w-4 h-4 text-[#C9A84C]" /> Wishlist
+                {isAuthenticated && (
+                  <>
+                    <Link to="/wishlist" className="flex items-center gap-3 text-sm text-[#C8BC98] hover:text-[#E8CB7A] py-2">
+                      <Heart className="w-4 h-4 text-[#C9A84C]" /> Wishlist
+                    </Link>
+                    <Link to="/orders" className="flex items-center gap-3 text-sm text-[#C8BC98] hover:text-[#E8CB7A] py-2">
+                      <ShoppingBag className="w-4 h-4 text-[#C9A84C]" /> My Orders
+                    </Link>
+                  </>
+                )}
+                <Link to="/commission" className="flex items-center gap-3 text-sm text-[#C8BC98] hover:text-[#E8CB7A] py-2">
+                  <Calculator className="w-4 h-4 text-[#C9A84C]" /> Commission Calculator
                 </Link>
-                <Link to="/orders" className="flex items-center gap-3 text-sm text-[#C8BC98] hover:text-[#E8CB7A] py-2">
-                  <ShoppingBag className="w-4 h-4 text-[#C9A84C]" /> My Orders
+                <Link to="/how-it-works" className="flex items-center gap-3 text-sm text-[#C8BC98] hover:text-[#E8CB7A] py-2">
+                  <Compass className="w-4 h-4 text-[#C9A84C]" /> How It Works
+                </Link>
+                <Link to="/categories" className="flex items-center gap-3 text-sm text-[#C8BC98] hover:text-[#E8CB7A] py-2">
+                  <LayoutGrid className="w-4 h-4 text-[#C9A84C]" /> Categories
                 </Link>
                 <Link to="/about" className="flex items-center gap-3 text-sm text-[#C8BC98] hover:text-[#E8CB7A] py-2">
                   <Info className="w-4 h-4 text-[#C9A84C]" /> About
@@ -276,8 +309,8 @@ export default function Layout() {
                 ))}
               </ul>
               <div className="mt-4 pt-4 border-t border-[#C9A84C]/10">
-                <a href="mailto:ratchetkrewelabs@gmail.com" className="flex items-center gap-2 text-xs text-[#C8BC98] hover:text-[#C9A84C] transition-colors">
-                  <Mail className="w-3.5 h-3.5" /> ratchetkrewelabs@gmail.com
+                <a href="mailto:ratchetkrewelabs@gmail.com" className="flex items-center gap-2 text-xs text-[#C8BC98] hover:text-[#C9A84C] transition-colors break-all">
+                  <Mail className="w-3.5 h-3.5 shrink-0" /> ratchetkrewelabs@gmail.com
                 </a>
               </div>
             </div>

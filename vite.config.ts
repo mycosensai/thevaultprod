@@ -45,7 +45,7 @@ export default defineConfig(({ mode }) => {
       srcDir: ".",
       filename: "sw.js",
       registerType: "autoUpdate",
-      includeAssets: ["favicon.svg", "pwa-192x192.png", "pwa-512x512.png"],
+      includeAssets: ["favicon.ico", "favicon.svg", "pwa-192x192.png", "pwa-512x512.png"],
       manifest: {
         id: "com.thevaultdfw.marketplace",
         name: "The Vault DFW",
